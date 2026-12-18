@@ -262,8 +262,10 @@ class _SubmitPaymentPageState extends ConsumerState<SubmitPaymentPage> {
   @override
   Widget build(BuildContext context) {
     final enr = ref.watch(enrollmentsProvider).value ?? [];
-    // Only active courses with an agreed fee can receive a payment.
-    final active = enr.where((e) => e['status'] == 'active' && e['fee'] is Map && (e['fee'] as Map)['agreed'] != null).toList();
+    // Only active courses with an agreed fee and something left to pay can receive a payment.
+    final active = enr
+        .where((e) => e['status'] == 'active' && e['fee'] is Map && (e['fee'] as Map)['agreed'] != null && _outstanding(Map<String, dynamic>.from(e['fee'] as Map)) > 0)
+        .toList();
     if (enr.isNotEmpty) _prime(active);
     final fee = _fee(active);
     final after = fee == null ? null : _outstanding(fee) - (double.tryParse(amount.text.replaceAll(',', '.')) ?? 0);

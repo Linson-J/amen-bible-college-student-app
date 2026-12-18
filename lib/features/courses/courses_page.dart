@@ -40,6 +40,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
             await (tab == 0 ? ref.read(coursesProvider.future) : ref.read(enrollmentsProvider.future)).catchError((_) => <Map<String, dynamic>>[]);
           },
           child: state.when(
+            skipLoadingOnReload: true,
             loading: () => ListView(children: const [Skeleton(), Skeleton(), Skeleton()]),
             error: (e, _) => ListView(children: [ErrorState(e, () => ref.invalidate(tab == 0 ? coursesProvider : enrollmentsProvider))]),
             data: (list) => list.isEmpty

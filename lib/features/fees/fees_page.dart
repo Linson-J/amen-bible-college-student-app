@@ -36,6 +36,7 @@ class FeesPage extends ConsumerWidget {
         child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
           ScreenTitle(tr('fees')),
           fees.when(
+            skipLoadingOnReload: true,
             loading: () => const Column(children: [Skeleton(height: 140), Skeleton(height: 72)]),
             error: (e, _) => ErrorState(e, () => ref.invalidate(feesProvider)),
             data: (l) => l.isEmpty ? EmptyState(tr('no_payments')) : Column(children: [for (final c in l) _course(context, ref, c)]),
@@ -64,6 +65,8 @@ class FeesPage extends ConsumerWidget {
     final agreed = num.tryParse('${fee['agreed']}') ?? 0;
     final pending = num.tryParse('${fee['pending']}') ?? 0;
     final outstanding = num.tryParse('${fee['outstanding']}') ?? 0;
+    final balance = num.tryParse('${fee['balance']}') ?? 0;
+    final fullyPaid = !notSet && (fee['status'] == 'paid' || (agreed > 0 && balance <= 0));
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 22),
       padding: const EdgeInsets.all(18),
@@ -74,19 +77,38 @@ class FeesPage extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(tr('fee_not_set_hint'), style: figtree(14, color: C.muted)),
         ] else ...[
-          Text(tr('balance_to_pay'), style: figtree(13, color: C.muted)),
-          Text(money(fee['balance'], cur), style: spectral(40, w: FontWeight.w700)),
+          Row(children: [
+            Expanded(child: Text(fullyPaid ? tr('fee_paid') : tr('balance_to_pay'), style: figtree(13, color: C.muted))),
+            _feeChip(fullyPaid ? 'paid' : '${fee['status']}'),
+          ]),
+          Text(fullyPaid ? tr('fee_paid') : money(fee['balance'], cur),
+              style: spectral(40, w: FontWeight.w700, color: fullyPaid ? C.green : C.ink)),
           const SizedBox(height: 8),
           ProgressBar(agreed > 0 ? paid / agreed : 0),
           const SizedBox(height: 8),
           Text(tr('paid_total', {'paid': money(paid, cur), 'total': money(agreed, cur)}), style: figtree(13, color: C.muted)),
           if (pending > 0) Text(tr('pending_amount', {'amount': money(pending, cur)}), style: figtree(13, color: C.pendingFg)),
-          if (outstanding > 0) ...[
+          if (!fullyPaid && outstanding > 0) ...[
             const SizedBox(height: 16),
             AppButton(tr('submit_payment'), onPressed: () => openSubmitPayment(context, ref, enrollmentUuid: enrollmentUuid)),
           ],
         ],
       ]),
+    );
+  }
+
+  Widget _feeChip(String status) {
+    final (text, bg, fg) = switch (status) {
+      'paid' => (tr('fee_paid'), C.greenSoft, C.green),
+      'partial' => (tr('fee_partial'), C.pendingBg, C.pendingFg),
+      _ => (tr('fee_unpaid'), C.redSoft, C.red),
+    };
+    return Container(
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      child: Text(text, style: figtree(12, w: FontWeight.w700, color: fg)),
     );
   }
 

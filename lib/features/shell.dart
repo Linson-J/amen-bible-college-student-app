@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/state.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
@@ -16,12 +17,52 @@ class TabNotifier extends Notifier<int> {
 
 final tabProvider = NotifierProvider<TabNotifier, int>(TabNotifier.new);
 
-class Shell extends ConsumerWidget {
+class Shell extends ConsumerStatefulWidget {
   const Shell({super.key});
+  @override
+  ConsumerState<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
+  // Tabs are built on first visit, then kept alive (fast start, no rebuild on switch).
+  final _visited = <int>{0};
+  DateTime _lastSync = DateTime.now();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// A newly assigned course or an approved payment is only learned by fetching (no push yet),
+  /// so re-fetch fees and courses when the app returns to the front. Cached data stays on screen meanwhile.
+  void _sync({Duration minAge = const Duration(seconds: 30)}) {
+    if (DateTime.now().difference(_lastSync) < minAge) return;
+    _lastSync = DateTime.now();
+    ref.invalidate(feesProvider);
+    ref.invalidate(enrollmentsProvider);
+    ref.invalidate(notificationsProvider);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _sync();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final i = ref.watch(tabProvider);
+    ref.listen(tabProvider, (_, n) {
+      _visited.add(n);
+      if (n == 2) _sync(minAge: const Duration(seconds: 10)); // opening Fees
+    });
+    _visited.add(i);
     const items = [
       (Icons.home_outlined, 'tab_home'),
       (Icons.menu_book_outlined, 'tab_courses'),
@@ -31,7 +72,12 @@ class Shell extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: IndexedStack(index: i, children: const <Widget>[HomePage(), CoursesPage(), FeesPage(), ProfilePage()]),
+        child: IndexedStack(index: i, children: [
+          const HomePage(),
+          if (_visited.contains(1)) const CoursesPage() else const SizedBox.shrink(),
+          if (_visited.contains(2)) const FeesPage() else const SizedBox.shrink(),
+          if (_visited.contains(3)) const ProfilePage() else const SizedBox.shrink(),
+        ]),
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: C.line))),

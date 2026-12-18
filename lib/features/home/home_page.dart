@@ -35,6 +35,7 @@ class HomePage extends ConsumerWidget {
     Future<void> refresh() async {
       ref.invalidate(meProvider);
       ref.invalidate(enrollmentsProvider);
+      ref.invalidate(feesProvider);
       ref.invalidate(announcementsProvider);
       ref.invalidate(notificationsProvider);
       await ref.read(enrollmentsProvider.future).catchError((_) => <Map<String, dynamic>>[]);
@@ -72,6 +73,7 @@ class HomePage extends ConsumerWidget {
         ),
         if (verse != null && verse.isNotEmpty) _verse(verse[(DateTime.now().difference(DateTime(DateTime.now().year)).inDays) % verse.length]),
         enr.when(
+          skipLoadingOnReload: true,
           loading: () => const Skeleton(height: 140),
           error: (e, _) => ErrorState(e, () => ref.invalidate(enrollmentsProvider)),
           data: (_) => current == null ? _noEnrolment(context, ref) : _courseCard(context, current),
@@ -79,6 +81,7 @@ class HomePage extends ConsumerWidget {
         _feeBanner(ref, current),
         Padding(padding: const EdgeInsets.fromLTRB(22, 22, 22, 8), child: Text(tr('coming_up'), style: spectral(21))),
         ann.when(
+          skipLoadingOnReload: true,
           loading: () => const Skeleton(height: 80),
           error: (e, _) => ErrorState(e, () => ref.invalidate(announcementsProvider)),
           data: (l) => l.isEmpty
@@ -134,7 +137,7 @@ class HomePage extends ConsumerWidget {
   }
 
   Widget _feeBanner(WidgetRef ref, Map<String, dynamic>? e) {
-    // Needs `fee: {balance, currency}` on the enrolment (backend gap #2). Hidden until then or when 0.
+    // `fee` comes with every enrolment. Hidden when the fee is unset (balance null) or fully paid (0.00).
     final fee = e?['fee'];
     if (fee is! Map) return const SizedBox.shrink();
     final balance = num.tryParse('${fee['balance']}') ?? 0;
